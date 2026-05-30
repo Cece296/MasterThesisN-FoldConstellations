@@ -5,9 +5,10 @@ Minimal thesis repository for reproducing the temporal filtering output from one
 ## What Is Included
 
 - Pipeline scripts needed to process one video end-to-end.
-- Detector code for 3-fold, 4-fold, and 5-fold markers.
+- Shared detector code for 3-fold, 4-fold, and 5-fold markers.
 - Core `src/` modules used by the detectors and temporal filter.
 - Minimal `MarkerLocator` code used for N-fold marker convolution.
+- Marker templates used for pose estimation.
 - One sample video and matching OptiTrack CSV:
   - `sample_data/fulltest/3fold_23_001.mp4`
   - `sample_data/fulltest/3fold_23_001_optitrack.csv`
@@ -69,4 +70,3 @@ The run folder will contain the same kind of files as `master/temporalfilter/tes
 - `xyz_bias_filtered.csv`
 - `gaussian_filtered_xyz_comparison.png`
 - `temporal_filter_gaussian_pipeline_report.md`
-

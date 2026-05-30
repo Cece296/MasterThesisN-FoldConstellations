@@ -321,7 +321,7 @@ def create_per_axis_comparison(comparison_csv, output_dir, output_plot):
             if bias is not None and stats_before is not None:
                 mae_before, rmse_before, mean_before, std_before = stats_before
                 mae_after, rmse_after, mean_after, std_after = stats_after
-                print(f"{axis:<8} {bias:>10.2f}°  {mae_before:>10.2f}°  {mae_after:>10.2f}°  {rmse_before:>10.2f}°  {rmse_after:>10.2f}°  {mean_before:>10.2f}°  {mean_after:>10.2f}°  {std_before:>10.2f}°  {std_after:>10.2f}°")
+                print(f"{axis:<8} {bias:>10.2f}deg  {mae_before:>10.2f}deg  {mae_after:>10.2f}deg  {rmse_before:>10.2f}deg  {rmse_after:>10.2f}deg  {mean_before:>10.2f}deg  {mean_after:>10.2f}deg  {std_before:>10.2f}deg  {std_after:>10.2f}deg")
     else:
         print("(Rotation data not available in comparison CSV)")
     
@@ -336,9 +336,9 @@ def create_per_axis_comparison(comparison_csv, output_dir, output_plot):
     # Add rotation axes only if available
     if has_rotation:
         axes_data.extend([
-            ('Roll', vision_roll, optitrack_roll, bias_roll, corrected_vision_roll, corrected_error_roll, error_roll_before, valid_roll, stats_roll_before, stats_roll_after, '°'),
-            ('Pitch', vision_pitch, optitrack_pitch, bias_pitch, corrected_vision_pitch, corrected_error_pitch, error_pitch_before, valid_pitch, stats_pitch_before, stats_pitch_after, '°'),
-            ('Yaw', vision_yaw, optitrack_yaw, bias_yaw, corrected_vision_yaw, corrected_error_yaw, error_yaw_before, valid_yaw, stats_yaw_before, stats_yaw_after, '°'),
+            ('Roll', vision_roll, optitrack_roll, bias_roll, corrected_vision_roll, corrected_error_roll, error_roll_before, valid_roll, stats_roll_before, stats_roll_after, 'deg'),
+            ('Pitch', vision_pitch, optitrack_pitch, bias_pitch, corrected_vision_pitch, corrected_error_pitch, error_pitch_before, valid_pitch, stats_pitch_before, stats_pitch_after, 'deg'),
+            ('Yaw', vision_yaw, optitrack_yaw, bias_yaw, corrected_vision_yaw, corrected_error_yaw, error_yaw_before, valid_yaw, stats_yaw_before, stats_yaw_after, 'deg'),
         ])
     
     # Create comprehensive visualization
@@ -421,7 +421,7 @@ RMSE: {(1 - rmse_after/rmse_before)*100:.1f}%"""
                  fontsize=14, fontweight='bold', y=0.997)
     
     plt.savefig(output_plot, dpi=150, bbox_inches='tight')
-    print(f"\n✓ Plot saved: {output_plot}")
+    print(f"\nPlot saved: {output_plot}")
     plt.close()
     
     # Save corrected data while preserving original frame/time alignment.
@@ -450,7 +450,7 @@ RMSE: {(1 - rmse_after/rmse_before)*100:.1f}%"""
         corrected_df.loc[valid_yaw, 'vision_yaw_corrected'] = corrected_vision_yaw
     
     corrected_df.to_csv(output_csv, index=False)
-    print(f"✓ Corrected data saved: {output_csv}")
+    print(f"Corrected data saved: {output_csv}")
     
     # Print calibration values for use in other scripts
     print("\n" + "="*90)
@@ -462,9 +462,9 @@ RMSE: {(1 - rmse_after/rmse_before)*100:.1f}%"""
     print(f"  Z: {bias_z:.2f}")
     if bias_roll is not None and not np.isnan(bias_roll):
         print(f"\nRotation offsets (degrees):")
-        print(f"  Roll:  {bias_roll:.2f}°")
-        print(f"  Pitch: {bias_pitch:.2f}°")
-        print(f"  Yaw:   {bias_yaw:.2f}°")
+        print(f"  Roll:  {bias_roll:.2f} deg")
+        print(f"  Pitch: {bias_pitch:.2f} deg")
+        print(f"  Yaw:   {bias_yaw:.2f} deg")
     print("\nPython code to apply correction:")
     print(f"  position_offset = np.array([{bias_x:.2f}, {bias_y:.2f}, {bias_z:.2f}])")
     if bias_roll is not None and not np.isnan(bias_roll):

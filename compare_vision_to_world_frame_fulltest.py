@@ -6,7 +6,6 @@ then compare with OptiTrack drone ground truth.
 
 import argparse
 import csv
-import sys
 from pathlib import Path
 
 import numpy as np
@@ -15,8 +14,6 @@ import matplotlib.pyplot as plt
 from scipy.spatial.transform import Rotation as SciRot
 from scipy.signal import correlate
 from scipy.interpolate import interp1d
-
-sys.path.insert(0, str(Path(__file__).parent / "master-thesis-drone-markers"))
 
 # Tello temporal-filter comparison should follow the same convention as the
 # phone comparison: the detected config chooses the matching OptiTrack
@@ -246,7 +243,7 @@ def find_temporal_offset(vision_poses, optitrack_times, optitrack_drone_pos, max
             vision_z_vals.append(pose['camera_pos'][2])
     
     if len(vision_z_vals) < 10:
-        print("  ⚠ Not enough vision detections, skipping offset detection")
+        print("  Not enough vision detections, skipping offset detection")
         return 0.0
     
     vision_times = np.array(vision_times)
@@ -264,7 +261,7 @@ def find_temporal_offset(vision_poses, optitrack_times, optitrack_drone_pos, max
     t_grid = np.arange(t_start, t_end, dt)
     
     if len(t_grid) < 100:
-        print("  ⚠ Time window too short for offset detection")
+        print("  Time window too short for offset detection")
         return 0.0
     
     # Interpolate both to common grid
@@ -277,7 +274,7 @@ def find_temporal_offset(vision_poses, optitrack_times, optitrack_drone_pos, max
     # Find valid samples
     valid = np.isfinite(vision_grid) & np.isfinite(ot_grid)
     if valid.sum() < 100:
-        print("  ⚠ Not enough valid samples for correlation")
+        print("  Not enough valid samples for correlation")
         return 0.0
     
     # Normalize
@@ -299,7 +296,7 @@ def find_temporal_offset(vision_poses, optitrack_times, optitrack_drone_pos, max
         return 0.0
     
     best_lag = lags[mask][np.argmax(xcorr[mask])]
-    print(f"  ✓ Offset found: {best_lag:+.3f} seconds (OptiTrack ahead)")
+    print(f"  Offset found: {best_lag:+.3f} seconds (OptiTrack ahead)")
     
     return float(best_lag)
 
@@ -909,7 +906,7 @@ def main(poses_csv, optitrack_csv, output_dir, plot_path, marker_tilt_deg=-15.0,
                 'optitrack_quat_z': f"{ot_quat[2]:.6f}" if ot_quat[2] is not None else '',
                 'optitrack_quat_w': f"{ot_quat[3]:.6f}" if ot_quat[3] is not None else '',
             })
-    print(f"✓ Saved comparison: {output_csv}")
+    print(f"Saved comparison: {output_csv}")
     print()
     
     # Analyze and plot
@@ -921,13 +918,13 @@ def main(poses_csv, optitrack_csv, output_dir, plot_path, marker_tilt_deg=-15.0,
         if plot_path is None:
             plot_path = output_dir / 'world_frame_comparison.png'
         fig.savefig(plot_path, dpi=150, bbox_inches='tight')
-        print(f"✓ Saved plot: {plot_path}")
+        print(f"Saved plot: {plot_path}")
         plt.close(fig)
     
     if fig_rot is not None:
         rotation_plot_path = output_dir / 'world_frame_rotation_comparison.png'
         fig_rot.savefig(rotation_plot_path, dpi=150, bbox_inches='tight')
-        print(f"✓ Saved rotation plot: {rotation_plot_path}")
+        print(f"Saved rotation plot: {rotation_plot_path}")
         plt.close(fig_rot)
     print()
     

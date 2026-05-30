@@ -1,19 +1,15 @@
-"""Direct Hungarian algorithm constellation detection - rotation & tilt invariant."""
+"""Phase-based constellation matching."""
 
 import numpy as np
-from scipy.optimize import linear_sum_assignment
 from itertools import combinations
 from typing import List, Tuple, Optional, Dict
 
-# Configuration definitions: positions are relative offsets (dx, dy) in mm from
-# the first marker (the reference at (0, 0)).
-# Phase is stored as metadata but NOT used for matching.
-# Updated with large marker configurations (50mm diameter) from generate_multi_configuration_*.py
+# Positions are relative marker offsets in millimeters.
 CONSTELLATION_CONFIGS = {
     1: {
         "name": "Config 1: Asymmetric Scattered (5 markers)",
         "marker_count": 5,
-        "phase": 0,  # metadata only
+        "phase": 0,
         "positions_mm": [
             (0, 0),        # reference: (35, 45) -> (0, 0)
             (105, 10),     # (140, 55) -> (105, 10)
@@ -25,7 +21,7 @@ CONSTELLATION_CONFIGS = {
     2: {
         "name": "Config 2: Asymmetric Staggered (6 markers)",
         "marker_count": 6,
-        "phase": 9,  # metadata only
+        "phase": 9,
         "positions_mm": [
             (0, 0),        # reference: (30, 45) -> (0, 0)
             (60, 0),       # (90, 45) -> (60, 0)
@@ -38,7 +34,7 @@ CONSTELLATION_CONFIGS = {
     3: {
         "name": "Config 3: Asymmetric Hexagon + Center (7 markers)",
         "marker_count": 7,
-        "phase": 18,  # metadata only
+        "phase": 18,
         "positions_mm": [
             (0, 0),        # reference: (60, 45) -> (0, 0)
             (70, 40),      # (130, 85) -> (70, 40)
@@ -52,7 +48,7 @@ CONSTELLATION_CONFIGS = {
     4: {
         "name": "Config 4: Asymmetric Skewed Loop (6 markers)",
         "marker_count": 6,
-        "phase": 27,  # metadata only
+        "phase": 27,
         "positions_mm": [
             (0, 0),        # reference: (35, 55) -> (0, 0)
             (85, -15),     # (120, 40) -> (85, -15)
@@ -65,7 +61,7 @@ CONSTELLATION_CONFIGS = {
     5: {
         "name": "Config 5: Asymmetric Offset Loop + Center (7 markers)",
         "marker_count": 7,
-        "phase": 36,  # metadata only
+        "phase": 36,
         "positions_mm": [
             (0, 0),        # reference: (80, 40) -> (0, 0)
             (65, 35),      # (145, 75) -> (65, 35)
@@ -143,106 +139,55 @@ def _pairwise_distances(positions: np.ndarray) -> np.ndarray:
     return np.array(sorted(dists))
 
 
-def _pairwise_distance_matrix(positions: np.ndarray) -> np.ndarray:
-    """Return full pairwise distance matrix (not sorted, all pairs)."""
-    n = len(positions)
-    matrix = np.zeros((n, n))
-    for i in range(n):
-        for j in range(n):
-            if i != j:
-                matrix[i, j] = float(np.linalg.norm(positions[i] - positions[j]))
-    return matrix
-
-
-def _template_distances_mm(config_id: int) -> np.ndarray:
-    """Pre-compute sorted pairwise distances (mm) for a template."""
-    pts = np.array(CONSTELLATION_CONFIGS[config_id]["positions_mm"], dtype=float)
-    return _pairwise_distances(pts)
-
-
 def _estimate_scale_from_pairwise_ratios(
     detected_px: np.ndarray,
     template_pts_mm: np.ndarray,
     min_distance_threshold: float = 5.0,
 ) -> float:
-    """
-    Estimate scale (px/mm) from pairwise distances using robust magnitude-matching.
-    
-    Algorithm (robust to perspective foreshortening):
-    1. Compute all pairwise distances for detected markers (px) and template (mm)
-    2. For each detected pairwise distance d_px:
-       - Find the template distance d_mm that is CLOSEST in magnitude
-       - Use normalized comparison to avoid scale bias in the search
-       - Compute ratio: d_px / d_mm
-    3. Use median of all ratios (robust to outliers from foreshortening)
-    4. Convert detected positions to mm using scale estimate
-    
-    Args:
-        detected_px: N×2 array of detected marker positions (pixels)
-        template_pts_mm: M×2 array of template positions (mm), may have M != N
-        min_distance_threshold: Ignore pairs with distance < this (mm) for robustness
-    
-    Returns:
-        Scale factor (px/mm), or 1.0 if estimation fails
-    """
+    """Estimate pixel-to-millimeter scale from pairwise marker distances."""
     if len(detected_px) < 2 or len(template_pts_mm) < 2:
         return 1.0
     
-    # Use only the minimum number of markers for comparison
     n_compare = min(len(detected_px), len(template_pts_mm))
     
-    # Build pairwise distance arrays for the subset (sorted, to enable search)
     det_subset = detected_px[:n_compare]
     template_subset = template_pts_mm[:n_compare]
     
-    det_dists_sorted = _pairwise_distances(det_subset)  # sorted array in px
-    template_dists_sorted = _pairwise_distances(template_subset)  # sorted array in mm
+    det_dists_sorted = _pairwise_distances(det_subset)
+    template_dists_sorted = _pairwise_distances(template_subset)
     
     if len(det_dists_sorted) == 0 or len(template_dists_sorted) == 0:
         return 1.0
     
-    # For each detected pairwise distance, find the closest template distance by magnitude
-    # using normalized comparison (avoids scale bias in the search itself)
     ratios = []
     
     for d_dist in det_dists_sorted:
-        # Skip tiny detected distances (noise)
         if d_dist < 1.0:
             continue
         
-        # Normalize both by their respective medians to make comparison unbiased
-        # This allows finding the best magnitude match despite unknown scale
         det_median = float(np.median(det_dists_sorted))
         template_median = float(np.median(template_dists_sorted))
         
         if det_median <= 0 or template_median <= 0:
             continue
         
-        det_norm = d_dist / det_median  # normalized detected distance
+        det_norm = d_dist / det_median
         
-        # Find the template distance closest in magnitude (normalized space)
         template_norm = template_dists_sorted / template_median
         closest_idx = int(np.argmin(np.abs(template_norm - det_norm)))
         closest_template_d = template_dists_sorted[closest_idx]
         
-        # Skip very small template distances (less reliable for scale)
         if closest_template_d < min_distance_threshold:
             continue
         
-        # Compute the ratio for this pair
         ratio = d_dist / closest_template_d
         ratios.append(ratio)
     
     if not ratios:
         return 1.0
     
-    # Robust scale: median of all ratios (handles outliers from foreshortening)
     scale = float(np.median(ratios))
-    return max(0.1, scale)  # Ensure reasonable bounds
-
-
-# ─────────────────────────────────────────────────────────────────────────
-# No longer caching template distances - now using robust pairwise scaling
+    return max(0.1, scale)
 
 
 def match_group_to_config(
@@ -251,52 +196,7 @@ def match_group_to_config(
     position_tolerance_mm: float = 15.0,
     min_matches: Optional[int] = None,
 ) -> Optional[Dict]:
-    """
-    Match phase-grouped markers to constellation template using ROTATION-INVARIANT PAIRWISE DISTANCE.
-    
-    ═══════════════════════════════════════════════════════════════════════════
-    CORE PRINCIPLE: All matching is based on PAIRWISE DISTANCES between markers
-    ═══════════════════════════════════════════════════════════════════════════
-    
-    Why pairwise distance is rotation-invariant:
-    - Pairwise distance d(i,j) = ||pos_i - pos_j|| is UNAFFECTED by rotation
-    - Works in any orientation/tilt (drone tilt, paper rotation, etc.)
-    - Robust to perspective if using median scaling
-    
-    Algorithm:
-    1. SCALE ESTIMATION (Rotation-Invariant):
-       - Compute all pairwise distances (both detected and template)
-       - For each detected distance, find closest template distance
-       - Scale = median(detected_dist / template_dist)
-       - Robust because median ignores perspective-induced outliers
-       
-    2. CONVERT TO MM using estimated scale
-    
-    3. ANCHOR SEARCH + GREEDY ASSIGNMENT:
-       - Try every (detected_marker, template_slot) pair as anchor
-       - For each anchor, assign remaining markers greedily
-       - Each assignment uses: pairwise distance fit with existing markers
-       - Scoring: RMS error of pairwise distance residuals
-       
-    4. FILTER BY DISTANCE FIT:
-       - Keep only assignments where pairwise RMS < position_tolerance_mm
-       - This ensures geometric consistency across the constellation
-       
-    5. RETURN BEST FIT:
-       - Confidence = 50% coverage + 50% distance fit quality
-       - Coverage = num_matched / expected_count
-       - Distance fit = 1 - (avg_error / tolerance)
-    
-    Args:
-        group: Single phase group (list of markers as (x, y, strength, phase) tuples)
-        config_id: Which template to match against
-        position_tolerance_mm: Distance tolerance for pairwise fit (mm)
-        min_matches: Minimum matches required (default: expected_count)
-        
-    Returns:
-        Dict with: config_id, matched_markers, scale, avg_error_mm, confidence
-        Or None if no valid match found
-    """
+    """Match one phase group to one constellation template."""
     if config_id not in CONSTELLATION_CONFIGS:
         return None
 
@@ -310,25 +210,15 @@ def match_group_to_config(
 
     det_px = np.array([[m[0], m[1]] for m in group], dtype=float)
 
-    # ── Scale: Robust pairwise distance-based estimation ────────────────────
-    # Use median of all (detected_pairwise_distance / template_pairwise_distance)
-    # ratios for robust scale estimation. Ignores pairs < 5mm to avoid noise.
     scale = _estimate_scale_from_pairwise_ratios(det_px, template_pts)
     if scale <= 0:
         return None
 
-    det_mm = det_px / scale  # convert detected positions to mm
-
-    # ── Greedy best-subset assignment ────────────────────────────────────────
-    # Try every detected marker as the "anchor" (maps to each template point).
-    # For each anchor, place other detected markers at the expected template
-    # offsets (rotation-invariant: use only distances, accept any rotation).
-    # The fit score is computed purely from pairwise distance residuals.
+    det_mm = det_px / scale
 
     best_match = None
     best_confidence = -1.0
 
-    # Build all pairwise distances of template (matrix form)
     n_t = len(template_pts)
     tdist_mat = np.zeros((n_t, n_t))
     for i in range(n_t):
@@ -336,23 +226,17 @@ def match_group_to_config(
             tdist_mat[i, j] = float(np.linalg.norm(template_pts[i] - template_pts[j]))
 
     n_d = len(det_mm)
-    # Detected pairwise distance matrix
     ddist_mat = np.zeros((n_d, n_d))
     for i in range(n_d):
         for j in range(n_d):
             ddist_mat[i, j] = float(np.linalg.norm(det_mm[i] - det_mm[j]))
 
-    # Exhaustive assignment: try every (detected_marker, template_slot) pair as
-    # the anchor. For each anchor pairing, greedily assign remaining markers.
-    # This ensures we find the correct template mapping even when the
-    # "natural" anchor (det[0] → template[0]) is wrong.
     assignment_gate = position_tolerance_mm * 3.0
 
     for anchor_det in range(n_d):
         for anchor_t in range(n_t):
-            assignment = {anchor_t: anchor_det}   # template_idx → det_idx
+            assignment = {anchor_t: anchor_det}
 
-            # Fill remaining template slots greedily
             for t_idx in range(n_t):
                 if t_idx in assignment:
                     continue
@@ -528,51 +412,12 @@ def identify_all_constellations_phase_based(
     min_confidence: float = 0.6,
     n_fold: int = 5,
 ) -> List[Dict]:
-    """
-    Detect ALL constellations present in a single frame using rotation-invariant pairwise distance matching.
-    
-    Explicit Workflow:
-    ─────────────────────────────────────────────────────────────────────────
-    1. GROUP MARKERS BY PHASE
-       - Cluster markers by detected rotation angle (phase)
-       - Each group likely represents one constellation with same rotation
-       
-    2. FOR EACH PHASE GROUP (INDEPENDENT):
-       - Match group against ALL templates using rotation-invariant pairwise distance
-       - Return all candidates with confidence scores (not just the best)
-       - Candidates are ranked: highest confidence first
-       
-    3. SELECT BY CONFIDENCE THRESHOLD:
-       - Keep only matches with confidence >= min_confidence
-       - Prevent config reuse (each template ID can match at most once per frame)
-       - Return results sorted by confidence
-    ─────────────────────────────────────────────────────────────────────────
-
-    Why this is robust to tilt and rotation:
-    - Uses only pairwise DISTANCES (not absolute positions or phase values)
-    - Scale estimated from median distance ratios (robust to perspective)
-    - Greedy pairwise-distance-based assignment (works in any rotation)
-
-    Args:
-        markers: List of detected markers (x, y, strength, phase)
-        constellation_ids: Which configs to try matching
-        phase_tolerance: Angle tolerance for grouping (degrees)
-        position_tolerance_mm: Distance tolerance for pairwise fit (mm)
-        min_confidence: Minimum confidence to accept match [0, 1]
-        n_fold: Fold symmetry order (e.g., 5 for 5-fold markers)
-
-    Returns:
-        List of confirmed matches, sorted by confidence (highest first)
-    """
+    """Find all constellation matches in one video frame."""
     if len(markers) < 3:
         return []
 
-    # ───────────────────────────────────────────────────────────────────────
-    # STEP 1: Group Markers by Phase
-    # ───────────────────────────────────────────────────────────────────────
     groups = group_markers_by_phase(markers, phase_tolerance=phase_tolerance, n_fold=n_fold)
 
-    # Compute mean phase for each group (metadata for debugging/reporting)
     symmetry_period = 360.0 / n_fold
     group_mean_phases = [
         float(np.mean([m[3] % symmetry_period for m in g])) for g in groups
@@ -581,39 +426,28 @@ def identify_all_constellations_phase_based(
     results: List[Dict] = []
     used_config_ids: set = set()
 
-    # ───────────────────────────────────────────────────────────────────────
-    # STEP 2: For Each Phase Group, Match Independently to All Templates
-    # ───────────────────────────────────────────────────────────────────────
     for g_idx, group in enumerate(groups):
         group_phase = group_mean_phases[g_idx]
         
-        # Get all candidates for this phase group (matched to all available templates)
-        # They are already sorted by confidence descending
         candidates = match_group_to_all_templates(
             group,
             constellation_ids=constellation_ids,
             position_tolerance_mm=position_tolerance_mm,
         )
         
-        # ───────────────────────────────────────────────────────────────────
-        # STEP 3: Select Best Candidate Above Confidence Threshold
-        # ───────────────────────────────────────────────────────────────────
         for candidate in candidates:
             config_id = candidate["config_id"]
             confidence = candidate["confidence"]
             
-            # Skip if config already used, or confidence too low
             if config_id in used_config_ids or confidence < min_confidence:
                 continue
             
-            # Accept this match
             candidate["group_index"] = g_idx
             candidate["group_mean_phase"] = round(group_phase, 2)
             results.append(candidate)
             used_config_ids.add(config_id)
-            break  # Take the best candidate for this group (already ranked)
+            break
 
-    # Final sort by confidence (highest first)
     results.sort(key=lambda m: -m["confidence"])
     
     return results

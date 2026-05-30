@@ -93,9 +93,9 @@ def create_gaussian_xyz_plot(filtered_csv_path, output_plot_path):
             ("X", df["vision_x_corrected"].to_numpy(dtype=float), df["vision_x_filtered"].to_numpy(dtype=float), df["optitrack_x"].to_numpy(dtype=float), "mm", False),
             ("Y", df["vision_y_corrected"].to_numpy(dtype=float), df["vision_y_filtered"].to_numpy(dtype=float), df["optitrack_y"].to_numpy(dtype=float), "mm", False),
             ("Z", df["vision_z_corrected"].to_numpy(dtype=float), df["vision_z_filtered"].to_numpy(dtype=float), df["optitrack_z"].to_numpy(dtype=float), "mm", False),
-            ("Roll", df["vision_roll_corrected"].to_numpy(dtype=float), df["vision_roll_filtered"].to_numpy(dtype=float), df["optitrack_roll"].to_numpy(dtype=float), "°", True),
-            ("Pitch", df["vision_pitch_corrected"].to_numpy(dtype=float), df["vision_pitch_filtered"].to_numpy(dtype=float), df["optitrack_pitch"].to_numpy(dtype=float), "°", True),
-            ("Yaw", df["vision_yaw_corrected"].to_numpy(dtype=float), df["vision_yaw_filtered"].to_numpy(dtype=float), df["optitrack_yaw"].to_numpy(dtype=float), "°", True),
+            ("Roll", df["vision_roll_corrected"].to_numpy(dtype=float), df["vision_roll_filtered"].to_numpy(dtype=float), df["optitrack_roll"].to_numpy(dtype=float), "deg", True),
+            ("Pitch", df["vision_pitch_corrected"].to_numpy(dtype=float), df["vision_pitch_filtered"].to_numpy(dtype=float), df["optitrack_pitch"].to_numpy(dtype=float), "deg", True),
+            ("Yaw", df["vision_yaw_corrected"].to_numpy(dtype=float), df["vision_yaw_filtered"].to_numpy(dtype=float), df["optitrack_yaw"].to_numpy(dtype=float), "deg", True),
         ]
         n_rows = 6
     else:
