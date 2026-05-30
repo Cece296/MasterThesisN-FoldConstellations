@@ -1,0 +1,18 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+
+# Generated pipeline outputs
+outputs/
+temporalfilter/
+*.log
+
+# Keep only the curated sample data committed.
+*.mp4
+*.mov
+*.avi
+!sample_data/fulltest/3fold_23_001.mp4
+
